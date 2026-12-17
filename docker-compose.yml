@@ -1,0 +1,87 @@
+# TRACKING — private single-division deployment.
+# Usage: cp .env.example .env (edit secrets) && sh scripts/make-cert.sh && docker compose up -d --build
+name: tracking
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      PRIVATE_STORAGE_ROOT: /data/private
+      PRIVATE_STORAGE_ACCEL_PREFIX: /_private
+      BEHIND_PROXY: "1"
+    volumes: [private:/data/private]
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/api/health/')"]
+      interval: 30s
+      retries: 5
+
+  scheduler:
+    build: ./backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      PRIVATE_STORAGE_ROOT: /data/private
+    volumes: [private:/data/private]
+    command: ["python", "manage.py", "run_scheduler", "--interval", "60"]
+    depends_on: { backend: { condition: service_healthy } }
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infrastructure/nginx/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - private:/data/private:ro
+      - ./infrastructure/certs:/etc/nginx/certs:ro
+    depends_on: [backend]
+
+  # Daily backups of the database, private files and configuration. Writes only to BACKUP_DIR.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - private:/data/private:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./infrastructure/backup/backup.sh:/backup.sh:ro
+      - ./.env:/config/.env:ro
+    entrypoint: ["sh", "-c", "while true; do sh /backup.sh || echo backup-failed; sleep ${BACKUP_INTERVAL_SECONDS:-86400}; done"]
+    depends_on: { db: { condition: service_healthy } }
+
+  # Optional malware scanning of uploads: docker compose --profile clamav up -d, then set CLAMAV_HOST=clamav.
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: [clamav]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  private:

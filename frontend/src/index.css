@@ -1,0 +1,149 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Design tokens — see docs/DESIGN_SYSTEM.md. RGB triplets so Tailwind can apply alpha. */
+:root {
+  --brand: 24 54 83; /* #183653 */
+  --accent: 37 99 235; /* #2563EB */
+  --bg: 248 250 252; /* #F8FAFC */
+  --surface: 255 255 255;
+  --subtle: 241 245 249; /* hover / zebra */
+  --fg: 15 23 42; /* #0F172A */
+  --muted: 100 116 139; /* #64748B */
+  --line: 226 232 240; /* #E2E8F0 */
+  --success: 5 150 105;
+  --warning: 217 119 6;
+  --danger: 220 38 38;
+  color-scheme: light;
+}
+
+.dark {
+  --brand: 148 179 212;
+  --accent: 96 145 250;
+  --bg: 13 17 23;
+  --surface: 22 27 34;
+  --subtle: 33 40 50;
+  --fg: 230 237 243;
+  --muted: 139 152 168;
+  --line: 48 56 68;
+  --success: 52 199 140;
+  --warning: 240 160 60;
+  --danger: 248 100 100;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    font-size: 14px;
+  }
+  body {
+    @apply bg-bg text-fg antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--accent));
+    outline-offset: 1px;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  /* Grid items default to min-width:auto, which lets long rows push the page wider than the viewport. */
+  .grid > * {
+    min-width: 0;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-lg border border-line bg-surface;
+  }
+  .input {
+    @apply h-8 w-full rounded border border-line bg-surface px-2.5 text-sm text-fg placeholder:text-muted/70
+      focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20 disabled:opacity-60;
+  }
+  textarea.input {
+    @apply h-auto py-1.5;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium text-muted;
+  }
+  .section-title {
+    @apply text-xs font-semibold uppercase tracking-wide text-muted;
+  }
+  .link {
+    @apply text-accent hover:underline;
+  }
+  .table-base {
+    @apply w-full border-collapse text-sm;
+  }
+  .table-base th {
+    @apply sticky top-0 z-10 border-b border-line bg-subtle px-3 py-2 text-left text-xs font-medium text-muted;
+  }
+  .table-base td {
+    @apply border-b border-line px-3 py-2 align-middle;
+  }
+}
+
+/* Rich text produced by the editor and rendered from the API (sanitized server-side). */
+.prose-rt p {
+  margin: 0.25rem 0;
+}
+.prose-rt ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.prose-rt ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.prose-rt h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0.5rem 0 0.25rem;
+}
+.prose-rt h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  margin: 0.5rem 0 0.25rem;
+}
+.prose-rt blockquote {
+  border-left: 3px solid rgb(var(--line));
+  padding-left: 0.75rem;
+  color: rgb(var(--muted));
+}
+.prose-rt code {
+  background: rgb(var(--subtle));
+  padding: 0 0.25rem;
+  border-radius: 3px;
+  font-size: 0.9em;
+}
+.prose-rt a {
+  color: rgb(var(--accent));
+  text-decoration: underline;
+}
+.prose-rt span[data-type="mention"] {
+  color: rgb(var(--accent));
+  background: rgb(var(--accent) / 0.08);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 500;
+}
+.ProseMirror {
+  outline: none;
+  min-height: 4.5rem;
+}
+.ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: rgb(var(--muted) / 0.7);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
